@@ -204,6 +204,13 @@ window.assignManager = {
       return {};
     }
 
+    // A disabled Mozilla VPN proxy keeps only its last location. An enabled one may only
+    // point at a Mullvad SOCKS server, whatever was stored for it.
+    if (proxifiedContainers.isMozillaVpnProxy(result.proxy) &&
+        (!result.proxy.mozProxyEnabled || !proxifiedContainers.isValidMozillaVpnProxy(result.proxy))) {
+      return {};
+    }
+
     // proxyDNS only works for SOCKS proxies
     if (["socks", "socks4"].includes(result.proxy.type)) {
       result.proxy.proxyDNS = true;

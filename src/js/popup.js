@@ -2190,6 +2190,9 @@ Logic.registerPanel(P_MOZILLA_VPN_SERVER_LIST, {
             true,
             mozillaVpnServers
           );
+          if (!proxy) {
+            return;
+          }
           await proxifiedContainers.set(identity.cookieStoreId, proxy);
         });
 

@@ -42,10 +42,50 @@ proxifiedContainers = {
     });
   },
 
+  MOZILLA_VPN_PROXY_PORT: "1080",
+
+  // Server names come from the Mozilla VPN native host. Only a single DNS label is accepted,
+  // so the name cannot add a port, credentials, a fragment or another host to the proxy.
+  isValidMozillaVpnServerName(socksName) {
+    return typeof socksName === "string" &&
+      /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(socksName);
+  },
+
+  isMozillaVpnProxy(proxy) {
+    return proxy.mozProxyEnabled !== undefined || proxy.countryCode !== undefined;
+  },
+
+  isValidMozillaVpnProxy(proxy) {
+    if (proxy.type !== "socks" || typeof proxy.host !== "string" ||
+        String(proxy.port) !== this.MOZILLA_VPN_PROXY_PORT ||
+        proxy.username || proxy.password) {
+      return false;
+    }
+    const suffix = ".mullvad.net";
+    return proxy.host.endsWith(suffix) &&
+      this.isValidMozillaVpnServerName(proxy.host.slice(0, -suffix.length));
+  },
+
+  makeMozillaVpnProxy(socksName, countryCode, cityName, mozProxyEnabled) {
+    if (!this.isValidMozillaVpnServerName(socksName)) {
+      return false;
+    }
+    return {
+      type: mozProxyEnabled === undefined ? null : "socks",
+      username: undefined,
+      password: undefined,
+      host: `${socksName}.mullvad.net`,
+      port: this.MOZILLA_VPN_PROXY_PORT,
+      countryCode,
+      cityName,
+      mozProxyEnabled
+    };
+  },
+
   // Parses a proxy description string of the format type://host[:port] or type://username:password@host[:port] (port is optional)
   parseProxy(proxy_str, mozillaVpnData = null) {
-    const proxyRegexp = /(?<type>(https?)|(socks4?)):\/\/(\b(?<username>[\w-]+):(?<password>[\w-]+)@)?(?<host>((?:\d{1,3}\.){3}\d{1,3}\b)|(\b([\w.-]+)+))(:(?<port>\d+))?/;
-    const matches = proxyRegexp.exec(proxy_str);
+    const proxyRegexp = /^(?<type>https?|socks4?):\/\/(?:(?<username>[\w-]+):(?<password>[\w-]+)@)?(?<host>[\w.-]+)(?::(?<port>\d+))?$/;
+    const matches = proxyRegexp.exec(String(proxy_str).trim());
     if (!matches) {
       return false;
     }

@@ -208,18 +208,12 @@ const MozillaVPN = {
     const selectedServerCountry = mozillaVpnServers.find(({code}) => code === countryCode);
     const selectedServerCity = selectedServerCountry.cities.find(({name}) => name === cityName);
     const proxyServer = this.pickServerBasedOnWeight(selectedServerCity.servers);
-    return proxifiedContainers.parseProxy(
-      this.makeProxyString(proxyServer.socksName),
-      {
-        countryCode: countryCode,
-        cityName: cityName,
-        mozProxyEnabled,
-      }
+    return proxifiedContainers.makeMozillaVpnProxy(
+      proxyServer.socksName,
+      countryCode,
+      cityName,
+      mozProxyEnabled
     );
-  },
-
-  makeProxyString(socksName) {
-    return `socks://${socksName}.mullvad.net:1080`;
   },
 
   async pickRandomLocation() {
@@ -235,7 +229,7 @@ const MozillaVPN = {
   },
 
   pickServerBasedOnWeight(serverList) {
-    const filteredServerList = serverList.filter(server => typeof(server.socksName) !== "undefined" && server.socksName !== "");
+    const filteredServerList = serverList.filter(server => proxifiedContainers.isValidMozillaVpnServerName(server.socksName));
 
     const sumWeight = filteredServerList.reduce((sum, { weight }) => sum + weight, 0);
     let randomInteger = this.getRandomInteger(0, sumWeight);
