@@ -1459,7 +1459,14 @@ Logic.registerPanel(P_CONTAINER_ASSIGNMENTS, {
         const trElement = document.createElement("tr");
         /* As we don't have the full or correct path the best we can assume is the path is HTTPS and then replace with a broken icon later if it doesn't load.
            This is pending a better solution for favicons from web extensions */
-        const assumedUrl = `https://${site.hostname}/favicon.ico`;
+        const siteOrigin = site.hostname.includes("://") ? site.hostname : `https://${site.hostname}`;
+        const assumedUrl = `${siteOrigin}/favicon.ico`;
+        let siteHostname = site.hostname;
+        try {
+          siteHostname = new URL(siteOrigin).hostname;
+        } catch {
+          // Keep the stored name for keys that are not a valid origin.
+        }
         const resetSiteCookiesInfo = browser.i18n.getMessage("clearSiteCookiesTooltipInfo");
         const deleteSiteInfo = browser.i18n.getMessage("deleteSiteTooltipInfo");
         trElement.innerHTML = Utils.escaped`
@@ -1475,7 +1482,7 @@ Logic.registerPanel(P_CONTAINER_ASSIGNMENTS, {
           const userContextId = Logic.currentUserContextId();
           // Lets show the message to the current tab
           // const currentTab = await Utils.currentTab();
-          Utils.setOrRemoveAssignment(false, assumedUrl, userContextId, true);
+          Utils.setOrRemoveAssignment(false, siteKey, userContextId, true);
           delete assignments[siteKey];
           this.showAssignedContainers(assignments);
         });
@@ -1486,7 +1493,7 @@ Logic.registerPanel(P_CONTAINER_ASSIGNMENTS, {
           if (!granted) {
             return;
           }
-          const result = await Utils.resetCookiesForSite(site.hostname, cookieStoreId);
+          const result = await Utils.resetCookiesForSite(siteHostname, cookieStoreId);
           if (result === true) {
             Logic.notify({messageId: "cookiesClearedSuccess", placeholders: [site.hostname]});
           } else {
