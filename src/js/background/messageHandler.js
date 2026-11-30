@@ -134,39 +134,39 @@ const messageHandler = {
     });
 
     // Handles external messages from webextensions
-    const externalExtensionAllowed = {};
+    // Bumped when an add-on installs/updates/uninstalls, so a request that
+    // spans one of those changes is refused rather than answered for the old one.
+    const externalExtensionGeneration = new Map();
+    const bumpExternalExtensionGeneration = ({id}) => {
+      externalExtensionGeneration.set(id, (externalExtensionGeneration.get(id) || 0) + 1);
+    };
+    browser.management.onInstalled.addListener(bumpExternalExtensionGeneration);
+    browser.management.onUninstalled.addListener(bumpExternalExtensionGeneration);
     browser.runtime.onMessageExternal.addListener(async (message, sender) => {
-      if (!externalExtensionAllowed[sender.id]) {
-        const extensionInfo = await browser.management.get(sender.id);
-        if (!extensionInfo.permissions.includes("contextualIdentities")) {
-          throw new Error("Missing contextualIdentities permission");
-        }
-        externalExtensionAllowed[sender.id] = true;
-      }
+      const generation = externalExtensionGeneration.get(sender.id);
       let response;
       switch (message.method) {
       case "getAssignment":
         if (typeof message.url === "undefined") {
           throw new Error("Missing message.url");
         }
-        response = assignManager.storageArea.get(message.url);
+        response = await assignManager.storageArea.get(message.url);
         break;
       default:
         throw new Error("Unknown message.method");
       }
+      // The sender's permissions can be revoked at any time without an
+      // install/uninstall event, and permissions.onRemoved only fires for the
+      // sender itself. So this is checked on every message, after the read and
+      // with no await between the check and returning the response.
+      const extensionInfo = await browser.management.get(sender.id);
+      if (!extensionInfo.permissions.includes("contextualIdentities")) {
+        throw new Error("Missing contextualIdentities permission");
+      }
+      if (externalExtensionGeneration.get(sender.id) !== generation) {
+        throw new Error("Extension changed during request");
+      }
       return response;
-    });
-    // Delete externalExtensionAllowed if add-on installs/updates; permissions might change
-    browser.management.onInstalled.addListener(extensionInfo => {
-      if (externalExtensionAllowed[extensionInfo.id]) {
-        delete externalExtensionAllowed[extensionInfo.id];
-      }
-    });
-    // Delete externalExtensionAllowed if add-on uninstalls; not needed anymore
-    browser.management.onUninstalled.addListener(extensionInfo => {
-      if (externalExtensionAllowed[extensionInfo.id]) {
-        delete externalExtensionAllowed[extensionInfo.id];
-      }
     });
 
     if (browser.contextualIdentities.onRemoved) {
