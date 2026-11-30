@@ -10,14 +10,17 @@ window.assignManager = {
     exemptedTabs: {},
 
     getSiteStoreKey(pageUrlorUrlKey) {
-      if (pageUrlorUrlKey.includes("siteContainerMap@@_")) return pageUrlorUrlKey;
-      const url = new window.URL(pageUrlorUrlKey);
       const storagePrefix = "siteContainerMap@@_";
-      if (url.port === "80" || url.port === "443") {
-        return `${storagePrefix}${url.hostname}`;
-      } else {
+      if (pageUrlorUrlKey.startsWith(storagePrefix)) return pageUrlorUrlKey;
+      const url = new window.URL(pageUrlorUrlKey);
+      // URL.port is empty only when the port is the default for this URL's
+      // own scheme. Keys without a scheme predate scheme-aware keys and were
+      // created for https sites, so only https may use that format; every
+      // other scheme must carry its scheme so it never matches an https rule.
+      if (url.protocol === "https:") {
         return `${storagePrefix}${url.hostname}${url.port}`;
       }
+      return `${storagePrefix}${url.protocol}//${url.host}`;
     },
 
     setExempted(pageUrlorUrlKey, tabId) {
