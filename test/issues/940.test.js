@@ -5,7 +5,7 @@ describe("#940", function () {
     it("should not open two confirm pages", async function () {
       const webExtension = await initializeWithTab({
         cookieStoreId: "firefox-container-4",
-        url: "http://example.com"
+        url: "https://example.com"
       });
 
       await webExtension.popup.helper.clickElementById("always-open-in");
