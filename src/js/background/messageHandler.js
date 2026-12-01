@@ -213,25 +213,36 @@ const messageHandler = {
           // increment the counter of container tabs opened
           this.incrementCountOfContainerTabsOpened();
 
-          this.tabUpdateHandler = (tabId, changeInfo) => {
-            if (tabId === tab.id && changeInfo.status === "complete") {
-              // get current tab's url to not open the same one from hidden tabs
-              browser.tabs.get(tabId).then(loadedTab => {
-                backgroundLogic.unhideContainer(tab.cookieStoreId, loadedTab.url);
-              }).catch((e) => {
-                throw e;
-              });
-
-              browser.tabs.onUpdated.removeListener(this.tabUpdateHandler);
-            }
-          };
-
           // if it's a container tab wait for it to complete and
           // unhide other tabs from this container
           if (tab.cookieStoreId.startsWith("firefox-container")) {
-            browser.tabs.onUpdated.addListener(this.tabUpdateHandler, {
+            // Each tab needs its own listener: several container tabs can be
+            // loading at once, and each must remove only itself.
+            const removeListeners = () => {
+              browser.tabs.onUpdated.removeListener(tabUpdateHandler);
+              browser.tabs.onRemoved.removeListener(tabRemovedHandler);
+            };
+            const tabUpdateHandler = (tabId, changeInfo) => {
+              if (tabId === tab.id && changeInfo.status === "complete") {
+                removeListeners();
+                // get current tab's url to not open the same one from hidden tabs
+                browser.tabs.get(tabId).then(loadedTab => {
+                  backgroundLogic.unhideContainer(tab.cookieStoreId, loadedTab.url);
+                }).catch((e) => {
+                  throw e;
+                });
+              }
+            };
+            const tabRemovedHandler = (tabId) => {
+              if (tabId === tab.id) {
+                removeListeners();
+              }
+            };
+
+            browser.tabs.onUpdated.addListener(tabUpdateHandler, {
               properties: ["status"]
             });
+            browser.tabs.onRemoved.addListener(tabRemovedHandler);
           }
         }
       }
